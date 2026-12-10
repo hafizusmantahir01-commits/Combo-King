@@ -1,0 +1,57 @@
+name: combo_king
+description: "Combo King - Build combos. Rule the board. Block puzzle game (Android, iOS, Web)."
+publish_to: 'none'
+version: 1.1.0+2
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.3.2
+  audioplayers: ^6.1.0
+  google_fonts: ^6.2.1
+  flutter_svg: ^2.0.10+1
+  url_launcher: ^6.3.1
+  google_mobile_ads: '>=5.1.0 <8.0.0'
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.3
+  flutter_native_splash: ^2.4.6
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/sfx/
+    - assets/icons/
+    - assets/brand/
+    - assets/music/
+
+# App icon for Android, iOS and Web. Run: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/brand/icon.png"
+  remove_alpha_ios: true
+  min_sdk_android: 21
+  adaptive_icon_background: "#1E2A6E"
+  adaptive_icon_foreground: "assets/brand/icon_foreground.png"
+  web:
+    generate: true
+    image_path: "assets/brand/icon.png"
+    background_color: "#0E1238"
+    theme_color: "#2B3A8C"
+
+# Plain dark-blue launch screen shown for a split second before the animated splash.
+# Run: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#151B4F"
+  android_12:
+    color: "#151B4F"
+    icon_background_color: "#1E2A6E"
+    image: assets/brand/icon_foreground.png
+  web: false
