@@ -139,7 +139,6 @@ class Missions {
     MissionDef('games', 'Play 3 games', 'games', 3),
     MissionDef('powers', 'Use 2 power-ups', 'powers', 2),
     MissionDef('pieces', 'Place 60 pieces', 'pieces', 60),
-    MissionDef('holds', 'Use Hold 3 times', 'holds', 3),
     MissionDef('events', 'Complete 2 surprise events', 'events', 2),
     MissionDef('zen', 'Play a Zen game', 'zen', 1),
     MissionDef('rush', 'Score 800 in Time Rush', 'rush', 800),
@@ -290,7 +289,6 @@ class Progress {
   }
 
   static List<String> onPlace() => _wrap(Missions.record('pieces', 1));
-  static List<String> onHold() => _wrap(Missions.record('holds', 1));
   static List<String> onPower() => _wrap(Missions.record('powers', 1));
 
   static List<String> onEvent(String kind) {

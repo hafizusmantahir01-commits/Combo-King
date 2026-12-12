@@ -347,8 +347,8 @@ class GameState extends ChangeNotifier {
   HintMove? bestMove() {
     HintMove? best;
     var bestScore = -1.0;
-    for (var slot = -1; slot < 3; slot++) {
-      final p = slot < 0 ? hold : tray[slot];
+    for (var slot = 0; slot < 3; slot++) {
+      final p = tray[slot];
       if (p == null) continue;
       for (var r = 0; r < 8; r++) {
         for (var c = 0; c < 8; c++) {
@@ -409,7 +409,7 @@ class GameState extends ChangeNotifier {
   void _load(Map<String, dynamic> m) {
     g = List<int>.from(m['g'] as List);
     tray = (m['tray'] as List).map((j) => Piece.fromJson(j)).toList();
-    hold = Piece.fromJson(m['hold']);
+    hold = null; // Hold was removed in v1.2; an old saved hold piece is dropped.
     score = m['score'] as int;
     combo = m['combo'] as int;
     grace = m['grace'] as int;
@@ -869,20 +869,6 @@ class GameState extends ChangeNotifier {
     _emit(const GameEvent(GameEventType.shake, size: 20));
     notifyListeners();
     _schedulePop();
-    save();
-    checkSoon();
-  }
-
-  void toHold(int slot) {
-    if (slot < 0 || tray[slot] == null) return;
-    _pushHist();
-    final old = hold;
-    hold = tray[slot];
-    tray[slot] = old;
-    if (tray.every((x) => x == null)) genSet();
-    Fb.sfx('pick');
-    _news(Progress.onHold());
-    notifyListeners();
     save();
     checkSoon();
   }

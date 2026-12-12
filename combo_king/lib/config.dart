@@ -1,4 +1,4 @@
-const String kAppVersion = '1.1.0';
+const String kAppVersion = '1.2.0';
 
 /// Support email shown in Settings -> Contact us.
 const String kSupportEmail = 'innovexa.technologies01@gmail.com';

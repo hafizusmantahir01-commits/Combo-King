@@ -32,7 +32,7 @@ class GameScreen extends StatefulWidget {
 
 class _Slot {
   final double x, y, w, h;
-  final int key; // -1 hold, 0-2 tray
+  final int key; // 0-2 tray
   const _Slot(this.x, this.y, this.w, this.h, this.key);
   bool hit(Offset p) => p.dx >= x && p.dx <= x + w && p.dy >= y - 10 && p.dy <= y + h;
 }
@@ -96,12 +96,11 @@ class _Scene {
     trayY = bs + 12;
     trayH = min(170.0, max(100.0, bs * 0.34)).roundToDouble();
     boardX = (w - bs) / 2;
-    // Hold + 3 pieces, all the same size.
+    // Three pieces, all the same size.
     const g = 8.0;
-    final sw = (w - g * 3) / 4;
+    final sw = (w - g * 2) / 3;
     slots = [
-      _Slot(0, trayY, sw, trayH, -1),
-      for (var i = 0; i < 3; i++) _Slot((sw + g) * (i + 1), trayY, sw, trayH, i),
+      for (var i = 0; i < 3; i++) _Slot((sw + g) * i, trayY, sw, trayH, i),
     ];
   }
 
@@ -291,15 +290,7 @@ class _GamePainter extends CustomPainter {
   void _tray(Canvas c, double t) {
     final age = min(1.0, (t - s.trayAnim) / 350);
     for (final sl in s.slots) {
-      final isHold = sl.key < 0;
-      final p = isHold ? st.hold : st.tray[sl.key];
-      if (isHold) {
-        final box = _rr(sl.x + 2, sl.y + 4, sl.w - 4, sl.h - 8, 16);
-        c.drawRRect(box, Paint()..color = const Color(0x66080A28));
-        _dashed(c, box, const Color(0x73B9C3FF));
-        final tp = canvasLabel('HOLD', nun(12, color: const Color(0xCCB9C3FF)));
-        tp.paint(c, Offset(sl.x + (sl.w - tp.width) / 2, sl.y + sl.h - 24));
-      }
+      final p = st.tray[sl.key];
       if (s.sel == sl.key) {
         final box = _rr(sl.x + 2, sl.y + 2, sl.w - 4, sl.h - 4, 16);
         c.drawRRect(box, Paint()..color = const Color(0x26FFD43B));
@@ -322,11 +313,11 @@ class _GamePainter extends CustomPainter {
       if (p == null || s.dragKey == sl.key) continue;
       final sh = p.shape;
       final fit = st.fitsAny(p);
-      final tc = min(s.tc, min((sl.w - 12) / sh.w - 2, (sl.h - (isHold ? 26 : 14)) / sh.h - 2));
+      final tc = min(s.tc, min((sl.w - 12) / sh.w - 2, (sl.h - 14) / sh.h - 2));
       final g = max(1.5, tc * 0.06);
-      final sc = isHold ? 1.0 : 1 - pow(1 - age, 3).toDouble();
+      final sc = 1 - pow(1 - age, 3).toDouble();
       final pw = sh.w * tc + (sh.w - 1) * g, ph = sh.h * tc + (sh.h - 1) * g;
-      final bx = sl.x + (sl.w - pw * sc) / 2, by = sl.y + (sl.h - (isHold ? 14 : 0) - ph * sc) / 2;
+      final bx = sl.x + (sl.w - pw * sc) / 2, by = sl.y + (sl.h - ph * sc) / 2;
       c.save();
       c.translate(bx, by);
       c.scale(max(0.001, sc));
@@ -339,21 +330,6 @@ class _GamePainter extends CustomPainter {
         }
       }
       c.restore();
-    }
-  }
-
-  void _dashed(Canvas c, RRect box, Color color) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = color;
-    final path = Path()..addRRect(box);
-    for (final m in path.computeMetrics()) {
-      var d = 0.0;
-      while (d < m.length) {
-        c.drawPath(m.extractPath(d, min(d + 6, m.length)), paint);
-        d += 11;
-      }
     }
   }
 
@@ -646,7 +622,7 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
 
   // ---------------- input ----------------
 
-  Piece? _pieceAt(int key) => key < 0 ? st.hold : st.tray[key];
+  Piece? _pieceAt(int key) => st.tray[key];
 
   void _pointerDown(PointerDownEvent e) {
     _wake();
@@ -708,12 +684,37 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     final x = p.dx - pw / 2;
     final y = d.touch ? p.dy - ph - sc.cs * 1.5 : p.dy - ph / 2;
     sc.dragPos = Offset(x, y);
-    final c = ((x - sc.boardX - sc.pad) / sc.step).round();
-    final r = ((y - sc.pad) / sc.step).round();
     final prev = sc.preview;
-    final next = st.previewFor(d.piece, r, c);
-    if (next != null && next.ok && (prev == null || prev.r != r || prev.c != c)) Fb.light();
+    final next = _snap(d.piece, (x - sc.boardX - sc.pad) / sc.step, (y - sc.pad) / sc.step);
+    if (next != null && next.ok && (prev == null || prev.r != next.r || prev.c != next.c)) Fb.light();
     sc.preview = next;
+  }
+
+  /// Finds where a dragged piece should land. fc/fr are the piece's top-left
+  /// position in cells (fractional). The piece is pulled inside the board, then
+  /// the nearest spot where it fits (up to about 1.5 cells away) is used, so an
+  /// almost-right drop still lands instead of bouncing back.
+  Preview? _snap(Piece piece, double fc, double fr) {
+    final shp = piece.shape;
+    final maxC = 8 - shp.w, maxR = 8 - shp.h;
+    // Too far off the board: no preview.
+    if (fc < -1.6 || fr < -1.6 || fc > maxC + 1.6 || fr > maxR + 1.6) return null;
+    final cc = fc.clamp(0.0, maxC.toDouble()), cr = fr.clamp(0.0, maxR.toDouble());
+    Preview? best;
+    var bestD = 2.3; // squared distance limit, about 1.5 cells
+    for (var r = cr.floor() - 1; r <= cr.ceil() + 1; r++) {
+      for (var c = cc.floor() - 1; c <= cc.ceil() + 1; c++) {
+        if (r < 0 || c < 0 || r > maxR || c > maxC) continue;
+        final dd = (r - cr) * (r - cr) + (c - cc) * (c - cc);
+        if (dd >= bestD || !st.fits(piece, r, c)) continue;
+        final pv = st.previewFor(piece, r, c);
+        if (pv == null || !pv.ok) continue;
+        best = pv;
+        bestD = dd;
+      }
+    }
+    // Nothing fits nearby: show the red ghost where it is.
+    return best ?? st.previewFor(piece, cr.round(), cc.round());
   }
 
   void _pointerUp(Offset p) {
@@ -729,11 +730,6 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     sc.preview = null;
     sc.dragPiece = null;
     sc.dragKey = null;
-    final hold = sc.slots.first;
-    if (d.key >= 0 && p.dx >= hold.x && p.dx <= hold.x + hold.w && p.dy >= hold.y - 20) {
-      st.toHold(d.key);
-      return;
-    }
     if (pv != null && pv.ok) {
       st.place(d.key, pv.r, pv.c);
     } else {
@@ -903,8 +899,8 @@ class _GameScreenState extends State<GameScreen> with SingleTickerProviderStateM
     return AnimatedBuilder(
       animation: _frame,
       builder: (context, _) {
-        if (sc.slots.length < 2 || sc.dragPiece != null) return const SizedBox();
-        final sl = sc.slots[1];
+        if (sc.slots.isEmpty || sc.dragPiece != null) return const SizedBox();
+        final sl = sc.slots.first;
         final from = Offset(sl.x + sl.w / 2, sl.y + sl.h / 2 + 16);
         final cell = sc.cellXY(62);
         final to = Offset(cell.dx + sc.cs / 2, cell.dy + sc.cs / 2 + 16);
